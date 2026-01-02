@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة التفويج - لوحة البيانات المتقدمة</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --brand-dark: #1F3A5F;
+            --brand-light: #3F5E85;
+            --bg-body: #f0f2f5;
+            --white: #ffffff;
+            --active-item: #e3f2fd;
+            
+            /* Status Colors */
+            --st-success: #2e7d32;
+            --st-warning: #f57c00;
+            --st-danger: #c62828;
+            --st-accident: #212121; /* لون الحوادث (أسود/داكن) */
+        }
+
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: var(--bg-body);
+            margin: 0;
+            padding: 0;
+            color: #333;
+            font-size: 13px;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* --- التخطيط العام --- */
+        .app-container {
+            display: grid;
+            grid-template-columns: 260px 1fr;
+            height: 100vh;
+        }
+
+        /* القائمة الجانبية */
+        .sidebar {
+            background-color: var(--brand-dark);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.1);
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            text-align: center;
+            font-weight: 800;
+            font-size: 1.2rem;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            background: rgba(0,0,0,0.1);
+        }
+
+        .nav-items {
+            padding: 15px;
+            flex: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .nav-btn {
+            background: transparent;
+            color: rgba(255,255,255,0.8);
+            border: none;
+            padding: 12px 15px;
+            text-align: right;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: 'Cairo';
+            font-weight: 600;
+            font-size: 0.95rem;
+            transition: 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .nav-btn:hover { background: rgba(255,255,255,0.1); color: white; }
+        
+        .nav-btn.active {
+            background: var(--white);
+            color: var(--brand-dark);
+            font-weight: 800;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        /* منطقة المحتوى */
+        .content-area {
+            padding: 25px;
+            overflow-y: auto;
+        }
+
+        .tab-content { display: none; animation: fadeIn 0.4s; }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* --- البطاقات والعناصر --- */
+        .card {
+            background: var(--white);
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            border: 1px solid #e0e0e0;
+            margin-bottom: 25px;
+            overflow: hidden;
+        }
+
+        /* تصميم كروت المؤشرات (Data Board Style) */
+        .kpi-row {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .kpi-box {
+            background: white;
+            padding: 15px;
+            border-radius: 10px;
+            border: 1px solid #eee;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.02);
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .kpi-box::after {
+            content: ''; position: absolute; bottom: 0; left: 0; width: 100%; height: 4px;
+        }
+
+        .kpi-box.general::after { background: var(--brand-dark); }
+        .kpi-box.success::after { background: var(--st-success); }
+        .kpi-box.warning::after { background: var(--st-warning); }
+        .kpi-box.danger::after { background: var(--st-danger); }
+        .kpi-box.accident::after { background: var(--st-accident); }
+
+        .kpi-num { font-size: 2rem; font-weight: 800; display: block; line-height: 1.2; color: #333; }
+        .kpi-text { font-size: 0.85rem; color: #666; font-weight: 700; }
+
+        /* أشرطة التقدم للأقسام */
+        .progress-container {
+            margin-top: 15px;
+        }
+        .prog-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .prog-label { width: 150px; font-weight: 700; color: #555; }
+        .prog-bar-bg { flex: 1; height: 12px; background: #eee; border-radius: 6px; overflow: hidden; margin: 0 15px; }
+        .prog-bar-fill { height: 100%; border-radius: 6px; transition: width 1s; }
+        .prog-val { width: 50px; text-align: left; font-weight: 800; color: var(--brand-dark); }
+
+        /* الجداول */
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #f8f9fa; padding: 12px; font-weight: 700; color: #555; border-bottom: 2px solid #ddd; text-align: center; white-space: nowrap; }
+        td { padding: 10px; border-bottom: 1px solid #eee; text-align: center; vertical-align: middle; }
+        
+        /* حالة الجدول */
+        .badge { padding: 4px 10px; border-radius: 4px; font-weight: bold; font-size: 0.85rem; display: inline-block; min-width: 80px; }
+        .bg-ok { background: #e8f5e9; color: #2e7d32; }
+        .bg-late { background: #fff3e0; color: #ef6c00; }
+        .bg-stop { background: #ffebee; color: #c62828; }
+        .bg-accident { background: #212121; color: #fff; } /* ستايل الحادث */
+
+        /* المدخلات */
+        .form-input {
+            width: 100%; padding: 6px; border: 1px solid #ccc; border-radius: 4px; 
+            text-align: center; font-family: 'Cairo'; font-weight: 600;
+        }
+
+        /* الجدول الزمني */
+        .timeline-cell { text-align: left; direction: ltr; font-size: 0.85rem; }
+        .time-row { display: flex; align-items: center; gap: 5px; margin-bottom: 3px; }
+        .t-pill { padding: 2px 6px; border-radius: 4px; font-weight: bold; }
+        .tp-green { background: #e8f5e9; color: #2e7d32; border: 1px solid #c8e6c9; }
+        .tp-red { background: #ffebee; color: #c62828; border: 1px solid #ffcdd2; text-decoration: underline; }
+
+        /* الهيكل التنظيمي */
+        .org-num-box {
+            background: var(--brand-dark); color: #81d4fa; width: 60px; height: 35px;
+            display: flex; align-items: center; justify-content: center; border-radius: 6px;
+        }
+        .org-inp { background: transparent; border: none; color: inherit; width: 100%; text-align: center; font-weight: bold; font-size: 1.1rem; }
+
+        /* أزرار */
+        .btn-act { padding: 6px 15px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-family: 'Cairo'; }
+        .btn-add { background: var(--brand-dark); color: white; margin-top: 10px; }
+        .btn-del { background: #ffebee; color: #c62828; padding: 4px 8px; }
+
+        /* إدارة القوائم */
+        .list-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; }
+        .list-col { background: white; border: 1px solid #eee; border-radius: 8px; height: 400px; display: flex; flex-direction: column; }
+        .list-head { padding: 10px; background: #f8f9fa; font-weight: bold; border-bottom: 1px solid #eee; }
+        .list-body { flex: 1; overflow-y: auto; padding: 10px; }
+        .list-row { display: flex; justify-content: space-between; margin-bottom: 5px; padding: 5px; border-bottom: 1px solid #eee; }
+
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+
+    <div class="sidebar">
+        <div class="sidebar-header">نظام التفويج الذكي</div>
+        <div class="nav-items">
+            <button class="nav-btn active" onclick="switchTab(0)">📋 الخطة التشغيلية</button>
+            <button class="nav-btn" onclick="switchTab(5)">📊 لوحة البيانات (Data Board)</button>
+            <div style="border-top:1px solid rgba(255,255,255,0.1); margin: 5px 0;"></div>
+            <button class="nav-btn" onclick="switchTab(1)">1️⃣ خطة التفويج للمشاعر</button>
+            <button class="nav-btn" onclick="switchTab(2)">2️⃣ خطة التنقل الداخلي</button>
+            <button class="nav-btn" onclick="switchTab(3)">3️⃣ خطة العودة للفنادق</button>
+            <div style="border-top:1px solid rgba(255,255,255,0.1); margin: 5px 0;"></div>
+            <button class="nav-btn" onclick="switchTab(4)">⚙️ إدارة القوائم</button>
+        </div>
+    </div>
+
+    <div class="content-area">
+
+        <div id="tab0" class="tab-content active">
+            <div class="card" style="padding: 15px;">
+                <div style="font-weight: 700; color: var(--brand-dark); margin-bottom: 10px;">أولاً: مدخلات الخطة</div>
+                <div style="display: flex; gap: 20px; flex-wrap: wrap;">
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <span>سعة الحافلة:</span>
+                        <input type="number" id="inpBusCap" class="form-input" style="width:70px;" onchange="saveAndCalc()">
+                    </div>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <span>معيار المرشد:</span>
+                        <input type="number" id="inpGuideRatio" class="form-input" style="width:70px;" onchange="saveAndCalc()">
+                    </div>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <span>المستهدف:</span>
+                        <input type="number" id="inpTarget" class="form-input" style="width:80px;" onchange="saveAndCalc()">
+                    </div>
+                </div>
+            </div>
+
+            <div style="font-weight: 700; color: var(--brand-dark); margin-bottom: 10px;">ثانياً: ملخص بيانات الخطة التشغيلية (الفنادق)</div>
+            
+            <div style="display:grid; grid-template-columns: repeat(4,1fr); gap:15px; margin-bottom:15px;">
+                <div class="card" style="margin:0; padding:15px; display:flex; align-items:center; gap:10px;">
+                    <div style="font-size:1.5rem;">👥</div>
+                    <div><div style="font-size:0.8rem; color:#666;">إجمالي الحجاج</div><div style="font-weight:800; font-size:1.2rem;" id="sumIconPilgrims">0</div></div>
+                </div>
+                <div class="card" style="margin:0; padding:15px; display:flex; align-items:center; gap:10px;">
+                    <div style="font-size:1.5rem;">🚌</div>
+                    <div><div style="font-size:0.8rem; color:#666;">إجمالي الباصات</div><div style="font-weight:800; font-size:1.2rem;" id="sumIconBuses">0</div></div>
+                </div>
+                <div class="card" style="margin:0; padding:15px; display:flex; align-items:center; gap:10px;">
+                    <div style="font-size:1.5rem;">🔄</div>
+                    <div><div style="font-size:0.8rem; color:#666;">إجمالي الردود</div><div style="font-weight:800; font-size:1.2rem;" id="sumIconRounds">0</div></div>
+                </div>
+                <div class="card" style="margin:0; padding:15px; display:flex; align-items:center; gap:10px;">
+                    <div style="font-size:1.5rem;" id="matchIcon">✔️</div>
+                    <div><div style="font-size:0.8rem; color:#666;">حالة التطابق</div><div style="font-weight:800; font-size:1rem;" id="matchText">متطابق</div></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <table style="text-align: center;">
+                    <thead>
+                        <tr style="background:#1F3A5F; color:white;">
+                            <th style="background:#1F3A5F; color:white; text-align:right;">اسم الفندق</th>
+                            <th style="background:#1F3A5F; color:white;">عدد الحجاج</th>
+                            <th style="background:#1F3A5F; color:white;">عدد الردود</th>
+                            <th style="background:#1F3A5F; color:white;">عدد الباصات</th>
+                        </tr>
+                    </thead>
+                    <tbody id="planSummaryBody"></tbody>
+                    <tfoot>
+                        <tr style="background:#e3f2fd; font-weight:800; color:#1F3A5F;">
+                            <td style="text-align:right;">الإجمالي الكلي</td>
+                            <td id="footSumP">0</td>
+                            <td id="footSumR">0</td>
+                            <td id="footSumB">0</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <div style="font-weight: 700; color: var(--brand-dark); margin-bottom: 10px;">ثالثاً: الهيكل التنظيمي</div>
+            <div class="card" style="border:2px solid var(--brand-dark);">
+                <div style="display:flex;">
+                    <div style="flex:2; border-left:1px solid #eee;">
+                        <table>
+                            <tr><td width="80"><div class="org-num-box"><input type="number" class="org-inp fixed-staff" value="1" onchange="saveAndCalc()"></div></td><td style="text-align:right;">مسؤول النقل والتفويج</td></tr>
+                            <tr><td><div class="org-num-box"><input type="number" class="org-inp fixed-staff" value="1" onchange="saveAndCalc()"></div></td><td style="text-align:right;">نائب مسؤول النقل</td></tr>
+                            <tr><td><div class="org-num-box"><input type="number" class="org-inp fixed-staff" value="2" onchange="saveAndCalc()"></div></td><td style="text-align:right;">مساعد إدارة النقل</td></tr>
+                            <tr><td><div class="org-num-box"><input type="number" class="org-num-input fixed-staff" value="2" onchange="saveAndCalc()"></div></td><td style="text-align:right;">مسؤول غرفة العمليات</td></tr>
+                            <tr><td><div class="org-num-box"><input type="number" class="org-num-input fixed-staff" value="3" onchange="saveAndCalc()"></div></td><td style="text-align:right;">مشرف وردية</td></tr>
+                        </table>
+                    </div>
+                    <div style="flex:2;">
+                        <table>
+                            <tr style="background:#f9f9f9;"><td><div class="org-num-box"><input type="number" class="org-inp dynamic-staff" id="orgHotelMon" value="0" onchange="saveAndCalc()"></div></td><td style="text-align:right;">مراقب حركة للفنادق</td></tr>
+                            <tr style="background:#f9f9f9;"><td><div class="org-num-box"><input type="number" class="org-inp dynamic-staff" id="orgMashairMon" value="0" onchange="saveAndCalc()"></div></td><td style="text-align:right;">مراقب حركة للمشاعر</td></tr>
+                            <tr style="background:#f9f9f9;"><td><div class="org-num-box"><input type="number" class="org-inp dynamic-staff" id="orgBusMon" value="0" onchange="saveAndCalc()"></div></td><td style="text-align:right;">مراقب مرشدي الحافلات</td></tr>
+                            <tr style="background:#1F3A5F; color:white;"><td><div class="org-num-box" style="background:rgba(255,255,255,0.2);"><input type="number" class="org-inp dynamic-staff" id="orgGuides" value="0" onchange="saveAndCalc()"></div></td><td style="text-align:right;">مرشد (1 لكل 47 حاج)</td></tr>
+                        </table>
+                    </div>
+                    <div style="flex:1; background:#263238; color:white; display:flex; flex-direction:column; justify-content:center; align-items:center;">
+                        <div style="opacity:0.8; margin-bottom:10px;">إجمالي فريق العمل</div>
+                        <div style="font-size:3rem; font-weight:800;" id="totalStaffVal">0</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="tab5" class="tab-content">
+            <div style="margin-bottom:15px; font-weight:800; font-size:1.3rem; color:#1F3A5F; border-bottom:2px solid #ddd; padding-bottom:10px;">
+                لوحة تحليل البيانات والمؤشرات
+            </div>
+
+            <div class="kpi-row">
+                <div class="kpi-box general">
+                    <span class="kpi-num" id="kpiGeneralRate">0%</span>
+                    <span class="kpi-text">المؤشر العام للنجاح</span>
+                </div>
+                <div class="kpi-box success">
+                    <span class="kpi-num" id="kpiArrived">0</span>
+                    <span class="kpi-text">رحلات وصلت (بنجاح)</span>
+                </div>
+                <div class="kpi-box warning">
+                    <span class="kpi-num" id="kpiLate">0</span>
+                    <span class="kpi-text">رحلات متأخرة</span>
+                </div>
+                <div class="kpi-box danger">
+                    <span class="kpi-num" id="kpiStopped">0</span>
+                    <span class="kpi-text">رحلات متعطلة</span>
+                </div>
+                <div class="kpi-box accident">
+                    <span class="kpi-num" style="color:#c62828;" id="kpiAccident">0</span>
+                    <span class="kpi-text">عدد الحوادث</span>
+                </div>
+            </div>
+
+            <div class="card" style="padding:20px;">
+                <div style="font-weight:700; margin-bottom:15px;">مؤشرات أداء الأقسام (نسبة الانضباط)</div>
+                <div class="progress-container">
+                    <div class="prog-row">
+                        <div class="prog-label">التفويج للمشاعر</div>
+                        <div class="prog-bar-bg"><div class="prog-bar-fill" id="prog1" style="width:0%; background:#1976d2;"></div></div>
+                        <div class="prog-val" id="val1">0%</div>
+                    </div>
+                    <div class="prog-row">
+                        <div class="prog-label">التنقل الداخلي</div>
+                        <div class="prog-bar-bg"><div class="prog-bar-fill" id="prog2" style="width:0%; background:#0097a7;"></div></div>
+                        <div class="prog-val" id="val2">0%</div>
+                    </div>
+                    <div class="prog-row">
+                        <div class="prog-label">العودة للفنادق</div>
+                        <div class="prog-bar-bg"><div class="prog-bar-fill" id="prog3" style="width:0%; background:#388e3c;"></div></div>
+                        <div class="prog-val" id="val3">0%</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div style="padding:15px; background:#c62828; color:white; font-weight:bold;">سجل المخالفات (تأخير - تعطل - حوادث)</div>
+                <table style="text-align:right;">
+                    <thead>
+                        <tr style="background:#ffebee;">
+                            <th style="background:#ffebee; color:#c62828; text-align:right;">القسم</th>
+                            <th style="background:#ffebee; color:#c62828; text-align:right;">الرحلة / الموقع</th>
+                            <th style="background:#ffebee; color:#c62828; text-align:right;">الحالة</th>
+                            <th style="background:#ffebee; color:#c62828; text-align:right;">مدة التأخير</th>
+                            <th style="background:#ffebee; color:#c62828; text-align:right;">سبب التأخير</th>
+                            <th style="background:#ffebee; color:#c62828; text-align:right;">الإجراء المتخذ</th>
+                        </tr>
+                    </thead>
+                    <tbody id="delayBody"></tbody>
+                </table>
+                <div id="noDataMsg" style="padding:20px; text-align:center; color:#999;">سجل المخالفات نظيف (لا توجد بيانات)</div>
+            </div>
+        </div>
+
+        <div id="tab1" class="tab-content"><div class="card"><div style="padding:15px; background:#f8f9fa; border-bottom:1px solid #eee; font-weight:bold;">جدول عمليات التفويج للمشاعر</div><div style="padding:15px; overflow-x:auto;"><table class="ops-table"><thead><tr><th width="40"></th><th width="180">اسم الفندق</th><th width="120">المسار</th><th width="60">العدد</th><th width="50">ردود</th><th width="50">دقيقة</th><th width="80">تحرك</th><th width="50">باصات</th><th width="110">الحالة</th><th width="60">تأخير</th><th width="120">ملاحظات</th><th width="120">الإجراء</th><th width="250">المسار الزمني</th></tr></thead><tbody id="bodyTab1"></tbody></table><button class="btn-act btn-add" onclick="addRow(1)">+ إضافة رحلة</button></div></div></div>
+        
+        <div id="tab2" class="tab-content"><div class="card"><div style="padding:15px; background:#f8f9fa; border-bottom:1px solid #eee; font-weight:bold;">جدول عمليات التنقل داخل المشاعر</div><div style="padding:15px; overflow-x:auto;"><table class="ops-table"><thead><tr><th width="40"></th><th width="150">من</th><th width="150">إلى</th><th width="60">العدد</th><th width="50">ردود</th><th width="50">دقيقة</th><th width="80">تحرك</th><th width="50">باصات</th><th width="110">الحالة</th><th width="60">تأخير</th><th width="120">ملاحظات</th><th width="120">الإجراء</th><th width="250">المسار الزمني</th></tr></thead><tbody id="bodyTab2"></tbody></table><button class="btn-act btn-add" onclick="addRow(2)">+ إضافة رحلة</button></div></div></div>
+        
+        <div id="tab3" class="tab-content"><div class="card"><div style="padding:15px; background:#f8f9fa; border-bottom:1px solid #eee; font-weight:bold;">جدول عمليات العودة للفنادق</div><div style="padding:15px; overflow-x:auto;"><table class="ops-table"><thead><tr><th width="40"></th><th width="150">من</th><th width="180">إلى (الفندق)</th><th width="60">العدد</th><th width="50">ردود</th><th width="50">دقيقة</th><th width="80">تحرك</th><th width="50">باصات</th><th width="110">الحالة</th><th width="60">تأخير</th><th width="120">ملاحظات</th><th width="120">الإجراء</th><th width="250">المسار الزمني</th></tr></thead><tbody id="bodyTab3"></tbody></table><button class="btn-act btn-add" onclick="addRow(3)">+ إضافة رحلة</button></div></div></div>
+
+        <div id="tab4" class="tab-content">
+            <div class="list-grid">
+                <div class="list-col"><div class="list-head">الفنادق</div><div class="list-body" id="domListHotels"></div><div class="list-footer"><input type="text" class="form-input" id="inpHotel"><button class="btn-act btn-add" style="margin:0" onclick="addList('hotels','inpHotel')">+</button></div></div>
+                <div class="list-col"><div class="list-head">المسارات</div><div class="list-body" id="domListRoutes"></div><div class="list-footer"><input type="text" class="form-input" id="inpRoute"><button class="btn-act btn-add" style="margin:0" onclick="addList('routes','inpRoute')">+</button></div></div>
+                <div class="list-col"><div class="list-head">الحالات</div><div class="list-body" id="domListStatus"></div><div class="list-footer"><input type="text" class="form-input" id="inpStatus"><button class="btn-act btn-add" style="margin:0" onclick="addList('status','inpStatus')">+</button></div></div>
+                <div class="list-col"><div class="list-head">الملاحظات</div><div class="list-body" id="domListNotes"></div><div class="list-footer"><input type="text" class="form-input" id="inpNote"><button class="btn-act btn-add" style="margin:0" onclick="addList('notes','inpNote')">+</button></div></div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<datalist id="dlHotels"></datalist>
+<datalist id="dlRoutes"></datalist>
+<datalist id="dlNotes"></datalist>
+
+<script>
+    // --- 1. البيانات والتهيئة ---
+    const defData = {
+        settings: { busCap: 49, guideRatio: 47, target: 5150 },
+        lists: {
+            hotels: ["فندق هيلتون", "فندق فوكو", "فندق الرسالة 1", "فندق الرسالة 2"],
+            routes: ["مشعر منى", "مشعر عرفات", "مشعر مزدلفة", "الجمرات"],
+            status: ["جاري التنفيذ", "وصل في الموعد", "وصل متأخر", "متعطل", "حادث"], // تمت إضافة حادث
+            notes: ["ازدحام مروري", "عطل فني", "تأخير تحميل"]
+        },
+        tab1: [{name:"فندق هيلتون", route:"مشعر منى", count:350, rounds:1, duration:90, start:"10:00", status:"وصل في الموعد", delay:0, notes:"", action:""}],
+        tab2: [],
+        tab3: [],
+        fixedStaff: [1,1,2,2,3],
+        dynamicStaff: [6,6,3,107]
+    };
+
+    let appData = JSON.parse(localStorage.getItem('hajjApp_Vertical_DataBoard')) || defData;
+
+    function saveData() { localStorage.setItem('hajjApp_Vertical_DataBoard', JSON.stringify(appData)); }
+
+    function init() {
+        document.getElementById('inpBusCap').value = appData.settings.busCap;
+        document.getElementById('inpGuideRatio').value = appData.settings.guideRatio;
+        document.getElementById('inpTarget').value = appData.settings.target;
+        
+        const fInputs = document.querySelectorAll('.fixed-staff');
+        fInputs.forEach((inp, i) => inp.value = appData.fixedStaff[i]);
+        document.getElementById('orgHotelMon').value = appData.dynamicStaff[0];
+        document.getElementById('orgMashairMon').value = appData.dynamicStaff[1];
+        document.getElementById('orgBusMon').value = appData.dynamicStaff[2];
+        document.getElementById('orgGuides').value = appData.dynamicStaff[3];
+
+        calcAll();
+        renderListManagement();
+    }
+
+    // --- 2. التنقل ---
+    function switchTab(idx) {
+        document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById('tab' + idx).classList.add('active');
+        
+        // ربط الأزرار بالتابات بشكل صحيح حسب الترتيب الجديد
+        // 0: الخطة التشغيلية (الزر 0)
+        // 5: لوحة البيانات (الزر 1)
+        // 1: تاب 1 (الزر 2) ...
+        const btns = document.querySelectorAll('.nav-btn');
+        let btnIdx = 0;
+        if(idx === 0) btnIdx = 0;
+        else if(idx === 5) btnIdx = 1;
+        else if(idx === 1) btnIdx = 2;
+        else if(idx === 2) btnIdx = 3;
+        else if(idx === 3) btnIdx = 4;
+        else if(idx === 4) btnIdx = 5;
+        
+        btns[btnIdx].classList.add('active');
+        if(idx !== 4) calcAll();
+    }
+
+    function saveAndCalc() {
+        appData.settings.busCap = parseInt(document.getElementById('inpBusCap').value) || 49;
+        appData.settings.guideRatio = parseInt(document.getElementById('inpGuideRatio').value) || 47;
+        appData.settings.target = parseInt(document.getElementById('inpTarget').value) || 0;
+        
+        const fInputs = document.querySelectorAll('.fixed-staff');
+        fInputs.forEach((inp, i) => appData.fixedStaff[i] = parseInt(inp.value)||0);
+        appData.dynamicStaff[0] = parseInt(document.getElementById('orgHotelMon').value) || 0;
+        appData.dynamicStaff[1] = parseInt(document.getElementById('orgMashairMon').value) || 0;
+        appData.dynamicStaff[2] = parseInt(document.getElementById('orgBusMon').value) || 0;
+        appData.dynamicStaff[3] = parseInt(document.getElementById('orgGuides').value) || 0;
+
+        saveData();
+        renderTables();
+        updateDashboard();
+        updateDataBoard(); // تحديث لوحة البيانات
+    }
+
+    // --- 3. الرسم والعمليات ---
+    function renderTables() {
+        renderOneTable(1, appData.tab1, 'bodyTab1');
+        renderOneTable(2, appData.tab2, 'bodyTab2');
+        renderOneTable(3, appData.tab3, 'bodyTab3');
+        updateDatalists();
+    }
+
+    function renderOneTable(tabNum, data, bodyId) {
+        const tbody = document.getElementById(bodyId);
+        tbody.innerHTML = '';
+        const cap = appData.settings.busCap;
+
+        data.forEach((row, idx) => {
+            const tr = document.createElement('tr');
+            // المعادلة المنطقية: (الحجاج / السعة) = الرحلات. الباصات = الرحلات / الردود.
+            const p = parseInt(row.count)||0;
+            const r = parseInt(row.rounds)||1;
+            const buses = Math.ceil(Math.ceil(p/cap)/r);
+
+            let col1, col2;
+            if(tabNum === 1) { 
+                col1 = `<input type="text" class="form-input" list="dlHotels" value="${row.name}" onchange="upRow(${tabNum},${idx},'name',this.value)">`;
+                col2 = `<input type="text" class="form-input" list="dlRoutes" value="${row.route}" onchange="upRow(${tabNum},${idx},'route',this.value)">`;
+            } else if(tabNum === 2) { 
+                col1 = `<input type="text" class="form-input" list="dlRoutes" value="${row.from}" onchange="upRow(${tabNum},${idx},'from',this.value)">`;
+                col2 = `<input type="text" class="form-input" list="dlRoutes" value="${row.to}" onchange="upRow(${tabNum},${idx},'to',this.value)">`;
+            } else { 
+                col1 = `<input type="text" class="form-input" list="dlRoutes" value="${row.from}" onchange="upRow(${tabNum},${idx},'from',this.value)">`;
+                col2 = `<input type="text" class="form-input" list="dlHotels" value="${row.to}" onchange="upRow(${tabNum},${idx},'to',this.value)">`;
+            }
+
+            let statusOpts = appData.lists.status.map(s => `<option value="${s}" ${row.status===s?'selected':''}>${s}</option>`).join('');
+            
+            // تحديد حالة اللون
+            let stClass = "bg-ok"; // Default check
+            if(row.status.includes('متأخر')) stClass = "bg-late";
+            else if(row.status.includes('متعطل')) stClass = "bg-stop";
+            else if(row.status.includes('حادث')) stClass = "bg-accident";
+            else if(row.status.includes('جاري')) stClass = ""; // Normal
+
+            let isIssue = row.status.includes('متأخر') || row.status.includes('متعطل') || row.status.includes('حادث');
+
+            // Timeline
+            let timeline = `<div class="timeline-cell">`;
+            let t = row.start; 
+            let delay = parseInt(row.delay)||0;
+            for(let i=1; i<=r; i++) {
+                let s12 = formatTime12(t);
+                let dur = parseInt(row.duration) + (i===1 && isIssue ? delay : 0);
+                let arr = addMin(t, dur); 
+                let a12 = formatTime12(arr);
+                let bClass = (isIssue && i===1) ? 'tp-red' : 'tp-green';
+                timeline += `<div class="time-row"><span style="font-weight:bold; font-size:0.75rem;">رد${i}:</span> <span class="t-pill" style="background:#eee;">${s12}</span> ➝ <span class="t-pill ${bClass}">${a12}</span></div>`;
+                t = addMin(arr, parseInt(row.duration)); 
+            }
+            timeline += `</div>`;
+
+            tr.innerHTML = `
+                <td><button class="btn-del" onclick="delRow(${tabNum},${idx})">x</button></td>
+                <td>${col1}</td><td>${col2}</td>
+                <td><input type="number" class="form-input" value="${row.count}" onchange="upRow(${tabNum},${idx},'count',this.value)"></td>
+                <td><input type="number" class="form-input" value="${row.rounds}" onchange="upRow(${tabNum},${idx},'rounds',this.value)"></td>
+                <td><input type="number" class="form-input" value="${row.duration}" onchange="upRow(${tabNum},${idx},'duration',this.value)"></td>
+                <td><input type="time" class="form-input" value="${row.start}" onchange="upRow(${tabNum},${idx},'start',this.value)"></td>
+                <td style="font-weight:bold; font-size:1.1rem;">${buses}</td>
+                <td><select class="form-input ${stClass}" onchange="upRow(${tabNum},${idx},'status',this.value)">${statusOpts}</select></td>
+                <td><input type="number" class="form-input" value="${row.delay}" style="display:${isIssue?'block':'none'};border-color:red;color:red;" onchange="upRow(${tabNum},${idx},'delay',this.value)"></td>
+                <td><input type="text" class="form-input" list="dlNotes" value="${row.notes}" onchange="upRow(${tabNum},${idx},'notes',this.value)"></td>
+                <td><input type="text" class="form-input" value="${row.action||''}" onchange="upRow(${tabNum},${idx},'action',this.value)"></td>
+                <td>${timeline}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function updateDashboard() {
+        const cap = appData.settings.busCap;
+        const target = appData.settings.target;
+        const summaryBody = document.getElementById('planSummaryBody');
+        summaryBody.innerHTML = '';
+        
+        let tp = 0, tr = 0, tb = 0;
+        appData.tab1.forEach(row => {
+            let p = parseInt(row.count)||0; let r = parseInt(row.rounds)||1;
+            let b = Math.ceil(Math.ceil(p/cap)/r);
+            tp += p; tr += r; tb += b;
+            summaryBody.innerHTML += `<tr><td style="text-align:right;">${row.name||'-'}</td><td>${p.toLocaleString()}</td><td>${r}</td><td>${b}</td></tr>`;
+        });
+
+        document.getElementById('footSumP').innerText = tp.toLocaleString();
+        document.getElementById('footSumR').innerText = tr;
+        document.getElementById('footSumB').innerText = tb;
+
+        // Icons Update
+        document.getElementById('sumIconPilgrims').innerText = tp.toLocaleString();
+        document.getElementById('sumIconBuses').innerText = tb;
+        document.getElementById('sumIconRounds').innerText = tr;
+
+        // Match Logic
+        const matchIcon = document.getElementById('matchIcon');
+        const matchText = document.getElementById('matchText');
+        if(tp === target) {
+            matchIcon.innerText = "✔️"; matchIcon.parentNode.style.borderLeft = "5px solid #2e7d32";
+            matchText.innerText = "متطابق"; matchText.style.color = "#2e7d32";
+        } else {
+            let diff = target - tp;
+            matchIcon.innerText = "⚠️"; matchIcon.parentNode.style.borderLeft = "5px solid #c62828";
+            matchText.innerText = (diff > 0) ? `ناقص (${diff})` : `زائد (${Math.abs(diff)})`;
+            matchText.style.color = "#c62828";
+        }
+
+        // Staff Calc
+        let sumA = 0; document.querySelectorAll('.fixed-staff').forEach(i => sumA += (parseInt(i.value)||0));
+        let sumD = 0; document.querySelectorAll('.dynamic-staff').forEach(i => sumD += (parseInt(i.value)||0));
+        document.getElementById('totalStaffVal').innerText = sumA + sumD;
+    }
+
+    function updateDataBoard() {
+        const tabsMap = [{d:appData.tab1, n:'تفويج'}, {d:appData.tab2, n:'داخلي'}, {d:appData.tab3, n:'عودة'}];
+        let stats = { arrived: 0, late: 0, stopped: 0, accident: 0, total: 0 };
+        const delayBody = document.getElementById('delayBody');
+        delayBody.innerHTML = '';
+        let hasData = false;
+
+        // حساب النجاح لكل قسم
+        let rates = [0, 0, 0]; // Tab 1, 2, 3
+
+        tabsMap.forEach((t, index) => {
+            let deptTotal = 0;
+            let deptSuccess = 0;
+
+            t.d.forEach(r => {
+                stats.total++;
+                deptTotal++;
+                
+                // تصنيف الحالة
+                if(r.status.includes('وصل في') || r.status.includes('تم')) { stats.arrived++; deptSuccess++; }
+                else if(r.status.includes('متأخر')) stats.late++;
+                else if(r.status.includes('متعطل')) stats.stopped++;
+                else if(r.status.includes('حادث')) stats.accident++;
+
+                // إضافة للجدول إذا كان هناك مشكلة
+                let isIssue = r.status.includes('متأخر') || r.status.includes('متعطل') || r.status.includes('حادث');
+                if(isIssue) {
+                    hasData = true;
+                    let badge = r.status.includes('حادث') ? 'bg-accident' : (r.status.includes('متعطل') ? 'bg-stop' : 'bg-late');
+                    let name = r.name || (r.from + ' -> ' + r.to);
+                    delayBody.innerHTML += `
+                        <tr>
+                            <td>${t.n}</td>
+                            <td>${name}</td>
+                            <td><span class="badge ${badge}">${r.status}</span></td>
+                            <td style="color:#c62828; font-weight:bold;">${r.delay} دقيقة</td>
+                            <td>${r.notes||'-'}</td>
+                            <td style="color:#1565c0;">${r.action||'-'}</td>
+                        </tr>`;
+                }
+            });
+
+            // حساب نسبة نجاح القسم
+            rates[index] = deptTotal > 0 ? Math.round((deptSuccess/deptTotal)*100) : 0;
+        });
+
+        document.getElementById('noDataMsg').style.display = hasData ? 'none' : 'block';
+
+        // تعبئة الكروت
+        let generalRate = stats.total > 0 ? Math.round((stats.arrived/stats.total)*100) : 0;
+        document.getElementById('kpiGeneralRate').innerText = generalRate + "%";
+        document.getElementById('kpiArrived').innerText = stats.arrived;
+        document.getElementById('kpiLate').innerText = stats.late;
+        document.getElementById('kpiStopped').innerText = stats.stopped;
+        document.getElementById('kpiAccident').innerText = stats.accident;
+
+        // تعبئة البارات
+        document.getElementById('val1').innerText = rates[0] + "%"; document.getElementById('prog1').style.width = rates[0] + "%";
+        document.getElementById('val2').innerText = rates[1] + "%"; document.getElementById('prog2').style.width = rates[1] + "%";
+        document.getElementById('val3').innerText = rates[2] + "%"; document.getElementById('prog3').style.width = rates[2] + "%";
+    }
+
+    // --- إدارة القوائم ---
+    function renderListManagement() {
+        renderDOMList('hotels','domListHotels'); renderDOMList('routes','domListRoutes'); 
+        renderDOMList('status','domListStatus'); renderDOMList('notes','domListNotes');
+    }
+    function renderDOMList(k,id) {
+        const d=document.getElementById(id); d.innerHTML='';
+        appData.lists[k].forEach((i,x)=>{
+            d.innerHTML+=`<div class="list-row"><span>${i}</span><button class="btn-del" onclick="delListItem('${k}',${x})">x</button></div>`;
+        });
+    }
+    function addList(k,id){ let v=document.getElementById(id).value; if(v){appData.lists[k].push(v); document.getElementById(id).value=''; saveAndCalc(); renderListManagement();} }
+    function delListItem(k,x){ if(confirm('حذف؟')){appData.lists[k].splice(x,1); saveAndCalc(); renderListManagement();} }
+    function updateDatalists() { 
+        document.getElementById('dlHotels').innerHTML=appData.lists.hotels.map(h=>`<option value="${h}">`).join('');
+        document.getElementById('dlRoutes').innerHTML=appData.lists.routes.map(r=>`<option value="${r}">`).join('');
+        document.getElementById('dlNotes').innerHTML=appData.lists.notes.map(n=>`<option value="${n}">`).join('');
+    }
+
+    // --- المساعدات ---
+    function upRow(t,i,f,v) { if(['count','rounds','duration','delay'].includes(f)) v=parseInt(v)||0; appData['tab'+t][i][f]=v; saveAndCalc(); }
+    function addRow(t) { appData['tab'+t].push({count:0,rounds:1,duration:60,start:'08:00',status:appData.lists.status[0],delay:0,notes:'',action:''}); saveAndCalc(); }
+    function delRow(t,i) { if(confirm('حذف؟')){appData['tab'+t].splice(i,1); saveAndCalc();} }
+    function addMin(t,m) { let [h,mn]=t.split(':').map(Number); let d=new Date(); d.setHours(h,mn+m); return d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false}).substring(0,5); }
+    function formatTime12(t24) { if(!t24)return""; let [h,m]=t24.split(':').map(Number); let s=h>=12?'م':'ص'; let h12=h%12||12; return `${h12}:${m<10?'0'+m:m} ${s}`; }
+    function calcAll() { saveAndCalc(); }
+
+    window.onload = init;
+</script>
+
+</body>
+</html>
