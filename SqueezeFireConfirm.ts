@@ -2,32 +2,16 @@ import { CustomIndicator, Bar, Color, PlotHandle, FillHandle, CustomIndicatorOpt
 import { EMA, MACD, SMA } from 'metrix';
 
 // Helper class for SMI (Stochastic Momentum Index)
-// This is a custom implementation as SMI is not a built-in Metrix indicator.
-// It is placed within the same file to comply with the "single-file" standard.
-class SMI extends CustomIndicator {
-  private periodK: number;
-  private periodD: number;
-  private periodSmooth: number;
+// Plain class (not a CustomIndicator) used internally by SqueezeFireConfirm.
+class SMI {
   private highestHigh: SMA;
   private lowestLow: SMA;
   private range: SMA;
   private relativeRange: SMA;
   private smi: SMA;
   private signal: SMA;
-  private prevClose: number = NaN;
 
   constructor(periodK: number, periodD: number, periodSmooth: number) {
-    super({
-      // Dummy options for internal indicator
-      inputs: {},
-      plots: [],
-      fills: [],
-      hlines: [],
-      alerts: []
-    });
-    this.periodK = periodK; // K period for highest high/lowest low
-    this.periodD = periodD; // D period for relative range
-    this.periodSmooth = periodSmooth; // Smoothing for SMI and its signal
     this.highestHigh = new SMA(periodK);
     this.lowestLow = new SMA(periodK);
     this.range = new SMA(periodK);
@@ -49,13 +33,12 @@ class SMI extends CustomIndicator {
     if (rangeSMA !== 0) {
       smiValue = (relativeRangeSMA / (rangeSMA / 2)) * 100;
     } else {
-      smiValue = 0; // Avoid division by zero
+      smiValue = 0;
     }
 
     const finalSMI = this.smi.step(smiValue);
     const signalSMI = this.signal.step(finalSMI);
 
-    this.prevClose = bar.close;
     return [finalSMI, signalSMI];
   }
 }
