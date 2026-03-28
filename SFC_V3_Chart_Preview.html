@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SFC Engine V3 — Chart Preview</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0a0e17;
+    color: #e0e0e0;
+    font-family: 'Segoe UI', Tahoma, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 20px;
+  }
+  h1 {
+    color: #00e5ff;
+    font-size: 22px;
+    margin-bottom: 5px;
+  }
+  .subtitle {
+    color: #888;
+    font-size: 13px;
+    margin-bottom: 15px;
+  }
+  .chart-container {
+    background: #111827;
+    border: 1px solid #1e293b;
+    border-radius: 12px;
+    padding: 15px;
+    width: 100%;
+    max-width: 1100px;
+    position: relative;
+  }
+  canvas { display: block; width: 100%; border-radius: 8px; }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-top: 12px;
+    justify-content: center;
+    direction: ltr;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #aaa;
+  }
+  .legend-color {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1px solid #333;
+  }
+  .legend-line {
+    width: 22px;
+    height: 3px;
+    border-radius: 2px;
+  }
+  .info-panel {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 10px;
+    margin-top: 15px;
+    width: 100%;
+    max-width: 1100px;
+  }
+  .info-card {
+    background: #111827;
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    padding: 12px;
+    text-align: center;
+  }
+  .info-card h3 {
+    font-size: 11px;
+    color: #666;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+  }
+  .info-card .value {
+    font-size: 18px;
+    font-weight: bold;
+  }
+  .squeeze-zone { background: rgba(255, 235, 59, 0.08); border-color: rgba(255, 235, 59, 0.2); }
+  .squeeze-zone .value { color: #ffeb3b; }
+  .buy-zone { background: rgba(0, 255, 0, 0.05); border-color: rgba(0, 255, 0, 0.2); }
+  .buy-zone .value { color: #00ff00; }
+  .sell-zone { background: rgba(255, 0, 0, 0.05); border-color: rgba(255, 0, 0, 0.2); }
+  .sell-zone .value { color: #ff4444; }
+  .exit-zone { background: rgba(255, 255, 0, 0.05); border-color: rgba(255, 255, 0, 0.2); }
+  .exit-zone .value { color: #ffff00; }
+  .phase-labels { direction: ltr; margin-top: 10px; text-align: center; }
+  .phase-labels span {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 11px;
+    margin: 2px;
+  }
+</style>
+</head>
+<body>
+
+<h1>SFC Engine V3 — Squeeze Fire Confirm</h1>
+<p class="subtitle">محرك اشارات العقود الانفجارية — معاينة الشارت</p>
+
+<div class="chart-container">
+  <canvas id="chart" width="1060" height="520"></canvas>
+  <div class="legend">
+    <div class="legend-item"><div class="legend-line" style="background:#ffff00"></div> EMA 10</div>
+    <div class="legend-item"><div class="legend-line" style="background:#00e5ff"></div> EMA 20</div>
+    <div class="legend-item"><div class="legend-line" style="background:#ff4444; height:4px"></div> EMA 50</div>
+    <div class="legend-item"><div class="legend-color" style="background:#00ff00"></div> Strong Buy</div>
+    <div class="legend-item"><div class="legend-color" style="background:#22aa22"></div> Weak Buy</div>
+    <div class="legend-item"><div class="legend-color" style="background:#ff4444"></div> Strong Sell</div>
+    <div class="legend-item"><div class="legend-color" style="background:#ff8800"></div> Weak Sell</div>
+    <div class="legend-item"><div class="legend-color" style="background:#ffff00; border-radius:2px"></div> Exit</div>
+    <div class="legend-item"><div style="width:22px;height:14px;background:rgba(255,235,59,0.15);border:1px solid rgba(255,235,59,0.3);border-radius:3px"></div> Squeeze Zone</div>
+  </div>
+</div>
+
+<div class="info-panel">
+  <div class="info-card squeeze-zone">
+    <h3>Squeeze (ضغط)</h3>
+    <div class="value">EMAs تتقارب</div>
+    <p style="font-size:11px;color:#999;margin-top:4px">MACD + SMI مضغوطين</p>
+  </div>
+  <div class="info-card buy-zone">
+    <h3>Strong Buy (شراء قوي)</h3>
+    <div class="value">7 شروط</div>
+    <p style="font-size:11px;color:#999;margin-top:4px">اتجاه + زخم + ضغط + حجم</p>
+  </div>
+  <div class="info-card sell-zone">
+    <h3>Strong Sell (بيع قوي)</h3>
+    <div class="value">7 شروط</div>
+    <p style="font-size:11px;color:#999;margin-top:4px">هبوط + انعكاس + ضغط + حجم</p>
+  </div>
+  <div class="info-card exit-zone">
+    <h3>Exit (خروج)</h3>
+    <div class="value">SMI Cross / Fade</div>
+    <p style="font-size:11px;color:#999;margin-top:4px">تراجع الزخم او كسر EMA20</p>
+  </div>
+</div>
+
+<div class="phase-labels">
+  <span style="background:rgba(255,235,59,0.15);color:#ffeb3b">1. Squeeze</span>
+  <span style="background:rgba(0,255,0,0.1);color:#00ff00">2. Fire (Breakout)</span>
+  <span style="background:rgba(0,229,255,0.1);color:#00e5ff">3. Confirm (Momentum)</span>
+  <span style="background:rgba(255,255,0,0.1);color:#ffff00">4. Exit (Fade)</span>
+</div>
+
+<script>
+const canvas = document.getElementById('chart');
+const ctx = canvas.getContext('2d');
+const W = canvas.width;
+const H = canvas.height;
+
+// --- Generate realistic price data with squeeze-breakout pattern ---
+function generateData(count) {
+  const data = [];
+  let price = 150;
+  let trend = 0;
+  const phases = [
+    { start: 0, end: 25, type: 'range' },      // sideways
+    { start: 25, end: 45, type: 'squeeze' },    // squeeze (convergence)
+    { start: 45, end: 55, type: 'breakout' },   // breakout up
+    { start: 55, end: 80, type: 'trend_up' },   // trending up
+    { start: 80, end: 90, type: 'fade' },        // momentum fade
+    { start: 90, end: 105, type: 'range2' },     // sideways
+    { start: 105, end: 120, type: 'squeeze2' },  // squeeze again
+    { start: 120, end: 130, type: 'break_down' },// breakdown
+    { start: 130, end: 150, type: 'trend_down' },// trending down
+    { start: 150, end: 160, type: 'fade2' },     // fade
+    { start: 160, end: 180, type: 'recovery' },  // recovery
+  ];
+
+  for (let i = 0; i < count; i++) {
+    let vol = 0.8 + Math.random() * 0.4;
+    let phase = phases.find(p => i >= p.start && i < p.end) || { type: 'range' };
+
+    switch (phase.type) {
+      case 'range':
+        trend = (Math.random() - 0.5) * 0.8;
+        break;
+      case 'squeeze':
+        trend = (Math.random() - 0.5) * 0.3;
+        vol = 0.4 + Math.random() * 0.3;
+        break;
+      case 'breakout':
+        trend = 1.2 + Math.random() * 0.8;
+        vol = 1.8 + Math.random() * 1.2;
+        break;
+      case 'trend_up':
+        trend = 0.4 + Math.random() * 0.6;
+        vol = 1.0 + Math.random() * 0.5;
+        break;
+      case 'fade':
+        trend = -0.1 + (Math.random() - 0.5) * 0.5;
+        vol = 0.6 + Math.random() * 0.3;
+        break;
+      case 'range2':
+        trend = (Math.random() - 0.5) * 0.6;
+        break;
+      case 'squeeze2':
+        trend = (Math.random() - 0.5) * 0.25;
+        vol = 0.3 + Math.random() * 0.3;
+        break;
+      case 'break_down':
+        trend = -1.0 - Math.random() * 0.8;
+        vol = 1.6 + Math.random() * 1.0;
+        break;
+      case 'trend_down':
+        trend = -0.3 - Math.random() * 0.5;
+        vol = 0.9 + Math.random() * 0.4;
+        break;
+      case 'fade2':
+        trend = 0.1 + (Math.random() - 0.5) * 0.4;
+        vol = 0.5 + Math.random() * 0.3;
+        break;
+      case 'recovery':
+        trend = 0.3 + Math.random() * 0.4;
+        vol = 0.8 + Math.random() * 0.4;
+        break;
+    }
+
+    price += trend;
+    const range = 0.5 + Math.random() * 1.5;
+    const open = price + (Math.random() - 0.5) * range * 0.5;
+    const close = price;
+    const high = Math.max(open, close) + Math.random() * range * 0.5;
+    const low = Math.min(open, close) - Math.random() * range * 0.5;
+
+    data.push({ open, high, low, close, volume: vol, phase: phase.type, index: i });
+  }
+  return data;
+}
+
+function calcEMA(data, period, key) {
+  const result = [];
+  const k = 2 / (period + 1);
+  let ema = data[0][key];
+  for (let i = 0; i < data.length; i++) {
+    ema = data[i][key] * k + ema * (1 - k);
+    result.push(ema);
+  }
+  return result;
+}
+
+const bars = generateData(180);
+const ema10 = calcEMA(bars, 10, 'close');
+const ema20 = calcEMA(bars, 20, 'close');
+const ema50 = calcEMA(bars, 50, 'close');
+
+// --- Chart dimensions ---
+const padding = { top: 20, right: 60, bottom: 30, left: 10 };
+const chartW = W - padding.left - padding.right;
+const chartH = H - padding.top - padding.bottom;
+
+const allPrices = bars.flatMap(b => [b.high, b.low]);
+const minP = Math.min(...allPrices) - 2;
+const maxP = Math.max(...allPrices) + 2;
+
+function x(i) { return padding.left + (i / bars.length) * chartW; }
+function y(p) { return padding.top + (1 - (p - minP) / (maxP - minP)) * chartH; }
+const barW = Math.max(2, (chartW / bars.length) * 0.6);
+
+// --- Draw background ---
+ctx.fillStyle = '#0d1117';
+ctx.fillRect(0, 0, W, H);
+
+// --- Grid lines ---
+ctx.strokeStyle = '#1a2332';
+ctx.lineWidth = 0.5;
+for (let i = 0; i < 6; i++) {
+  const gy = padding.top + (chartH / 5) * i;
+  ctx.beginPath(); ctx.moveTo(padding.left, gy); ctx.lineTo(W - padding.right, gy); ctx.stroke();
+  const priceLabel = (maxP - (maxP - minP) * (i / 5)).toFixed(1);
+  ctx.fillStyle = '#555';
+  ctx.font = '10px monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText(priceLabel, W - padding.right + 5, gy + 3);
+}
+
+// --- Squeeze zones (highlight background) ---
+bars.forEach((b, i) => {
+  if (b.phase === 'squeeze' || b.phase === 'squeeze2') {
+    ctx.fillStyle = 'rgba(255, 235, 59, 0.06)';
+    ctx.fillRect(x(i) - barW, padding.top, barW * 2, chartH);
+  }
+});
+
+// --- EMA fill between EMA10 and EMA50 in squeeze ---
+bars.forEach((b, i) => {
+  if (i === 0) return;
+  if (b.phase === 'squeeze' || b.phase === 'squeeze2') {
+    ctx.fillStyle = 'rgba(255, 235, 59, 0.1)';
+    ctx.beginPath();
+    ctx.moveTo(x(i - 1), y(ema10[i - 1]));
+    ctx.lineTo(x(i), y(ema10[i]));
+    ctx.lineTo(x(i), y(ema50[i]));
+    ctx.lineTo(x(i - 1), y(ema50[i - 1]));
+    ctx.closePath();
+    ctx.fill();
+  }
+});
+
+// --- Candlesticks ---
+bars.forEach((b, i) => {
+  const cx = x(i);
+  const isGreen = b.close >= b.open;
+  const bodyColor = isGreen ? '#26a69a' : '#ef5350';
+  const wickColor = isGreen ? '#26a69a88' : '#ef535088';
+
+  // Wick
+  ctx.strokeStyle = wickColor;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(cx, y(b.high));
+  ctx.lineTo(cx, y(b.low));
+  ctx.stroke();
+
+  // Body
+  const bodyTop = y(Math.max(b.open, b.close));
+  const bodyBot = y(Math.min(b.open, b.close));
+  const bodyH = Math.max(1, bodyBot - bodyTop);
+  ctx.fillStyle = bodyColor;
+  ctx.fillRect(cx - barW / 2, bodyTop, barW, bodyH);
+});
+
+// --- EMA Lines ---
+function drawLine(data, color, width) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  data.forEach((v, i) => {
+    if (i === 0) ctx.moveTo(x(i), y(v));
+    else ctx.lineTo(x(i), y(v));
+  });
+  ctx.stroke();
+}
+
+drawLine(ema50, '#ff4444', 2);
+drawLine(ema20, '#00e5ff', 1.2);
+drawLine(ema10, '#ffff00', 1.2);
+
+// --- Signal markers ---
+function drawCircle(cx, cy, r, color, glow) {
+  if (glow) {
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 12;
+  }
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+}
+
+function drawCross(cx, cy, size, color) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.5;
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 8;
+  ctx.beginPath();
+  ctx.moveTo(cx - size, cy - size); ctx.lineTo(cx + size, cy + size);
+  ctx.moveTo(cx + size, cy - size); ctx.lineTo(cx - size, cy + size);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+}
+
+// Strong Buy at breakout
+const buyIdx = 47;
+drawCircle(x(buyIdx), y(bars[buyIdx].low) + 18, 7, '#00ff00', true);
+ctx.fillStyle = '#00ff00';
+ctx.font = 'bold 9px sans-serif';
+ctx.textAlign = 'center';
+ctx.fillText('BUY', x(buyIdx), y(bars[buyIdx].low) + 35);
+
+// Weak Buy
+const wbIdx = 55;
+drawCircle(x(wbIdx), y(bars[wbIdx].low) + 14, 5, '#22aa22', true);
+
+// Exit buy (momentum fade)
+const exitBuyIdx = 82;
+drawCross(x(exitBuyIdx), y(bars[exitBuyIdx].close), 5, '#ffff00');
+ctx.fillStyle = '#ffff00';
+ctx.font = 'bold 9px sans-serif';
+ctx.fillText('EXIT', x(exitBuyIdx), y(bars[exitBuyIdx].close) - 12);
+
+// Strong Sell at breakdown
+const sellIdx = 122;
+drawCircle(x(sellIdx), y(bars[sellIdx].high) - 18, 7, '#ff4444', true);
+ctx.fillStyle = '#ff4444';
+ctx.font = 'bold 9px sans-serif';
+ctx.fillText('SELL', x(sellIdx), y(bars[sellIdx].high) - 28);
+
+// Weak Sell
+const wsIdx = 132;
+drawCircle(x(wsIdx), y(bars[wsIdx].high) - 14, 5, '#ff8800', true);
+
+// Exit sell
+const exitSellIdx = 155;
+drawCross(x(exitSellIdx), y(bars[exitSellIdx].close), 5, '#ffff00');
+ctx.fillStyle = '#ffff00';
+ctx.font = 'bold 9px sans-serif';
+ctx.fillText('EXIT', x(exitSellIdx), y(bars[exitSellIdx].close) + 18);
+
+// --- Phase labels on chart ---
+ctx.font = '11px sans-serif';
+ctx.textAlign = 'center';
+
+// Squeeze 1 label
+ctx.fillStyle = 'rgba(255, 235, 59, 0.6)';
+ctx.fillText('SQUEEZE', x(35), padding.top + 15);
+
+// Fire label
+ctx.fillStyle = 'rgba(0, 255, 0, 0.6)';
+ctx.fillText('FIRE!', x(50), padding.top + 15);
+
+// Squeeze 2 label
+ctx.fillStyle = 'rgba(255, 235, 59, 0.6)';
+ctx.fillText('SQUEEZE', x(112), padding.top + 15);
+
+// Breakdown label
+ctx.fillStyle = 'rgba(255, 68, 68, 0.6)';
+ctx.fillText('FIRE!', x(125), padding.top + 15);
+
+// --- Annotations with arrows ---
+function drawAnnotation(fromX, fromY, text, color, above) {
+  const dir = above ? -1 : 1;
+  ctx.strokeStyle = color + '66';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath();
+  ctx.moveTo(fromX, fromY);
+  ctx.lineTo(fromX, fromY + dir * 30);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = color + '22';
+  ctx.strokeStyle = color + '44';
+  ctx.lineWidth = 1;
+  const tw = ctx.measureText(text).width + 12;
+  const bx = fromX - tw / 2;
+  const by = fromY + dir * 30 + (above ? -18 : 2);
+  ctx.beginPath();
+  ctx.roundRect(bx, by, tw, 16, 4);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = color;
+  ctx.font = '10px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(text, fromX, by + 12);
+}
+
+drawAnnotation(x(buyIdx), y(bars[buyIdx].low) + 40, '7 conditions met', '#00ff00', false);
+drawAnnotation(x(sellIdx), y(bars[sellIdx].high) - 35, '7 conditions met', '#ff4444', true);
+
+// --- Volume bars at bottom ---
+const volH = 40;
+const volTop = H - padding.bottom - volH;
+const maxVol = Math.max(...bars.map(b => b.volume));
+
+ctx.fillStyle = '#1a2332';
+ctx.fillRect(padding.left, volTop, chartW, volH);
+
+bars.forEach((b, i) => {
+  const vH = (b.volume / maxVol) * (volH - 4);
+  const isSpike = b.volume > 1.5;
+  const vColor = isSpike
+    ? (b.close >= b.open ? 'rgba(0,255,0,0.4)' : 'rgba(255,0,0,0.4)')
+    : 'rgba(100,100,100,0.2)';
+  ctx.fillStyle = vColor;
+  ctx.fillRect(x(i) - barW / 2, volTop + volH - vH - 2, barW, vH);
+});
+
+ctx.fillStyle = '#555';
+ctx.font = '9px monospace';
+ctx.textAlign = 'left';
+ctx.fillText('VOL', W - padding.right + 5, volTop + 10);
+</script>
+
+</body>
+</html>
