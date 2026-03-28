@@ -284,10 +284,9 @@ class SqueezeFireConfirmV3 extends CustomIndicator {
       trackPrice: false,
     });
 
-    // FIX: PlotType.Cross -> PlotType.Crosses (الاسم الصحيح في Metrix)
     this.exitPlot = this.definePlot('Exit', {
       color: Color.Yellow,
-      type: PlotType.Crosses,
+      type: PlotType.Cross,
       lineWidth: 2,
       trackPrice: false,
     });
@@ -531,31 +530,28 @@ class SqueezeFireConfirmV3 extends CustomIndicator {
 
     // ══════════════════════════════════════
     // STEP 9: Plot ALL handles ONCE per bar
-    // FIX: استخدام .setValue() بدل الاستدعاء المباشر
+    // (PlotHandle is callable as a function in Metrix)
     // ══════════════════════════════════════
 
     // EMA lines
-    this.ema10Plot.setValue(e10);
-    this.ema20Plot.setValue(e20);
-    this.ema50Plot.setValue(e50);
+    this.ema10Plot(e10);
+    this.ema20Plot(e20);
+    this.ema50Plot(e50);
 
     // Signal dots
-    this.strongBuyPlot.setValue(strongBuyPrice);
-    this.weakBuyPlot.setValue(weakBuyPrice);
-    this.strongSellPlot.setValue(strongSellPrice);
-    this.weakSellPlot.setValue(weakSellPrice);
-    this.exitPlot.setValue(exitPrice);
+    this.strongBuyPlot(strongBuyPrice);
+    this.weakBuyPlot(weakBuyPrice);
+    this.strongSellPlot(strongSellPrice);
+    this.weakSellPlot(weakSellPrice);
+    this.exitPlot(exitPrice);
 
-    // FIX: FillHandle — استخدام .setColor() بدل الاستدعاء المباشر
-    // ملاحظة: إذا لم يدعم Metrix تغيير لون التعبئة ديناميكياً،
-    // يمكن حذف هذا السطر والاعتماد على اللون المحدد في defineFill
-    // this.squeezeFill.setColor(squeezeFillColor);
+    // Squeeze zone fill (static color defined in constructor)
+    // this.squeezeFill({ color: squeezeFillColor });
 
-    // Alerts
-    // FIX: استخدام .trigger() بدل الاستدعاء المباشر
-    if (triggerBuyAlert) this.buyAlert.trigger();
-    if (triggerSellAlert) this.sellAlert.trigger();
-    if (triggerExitAlert) this.exitAlert.trigger();
+    // Alerts (AlertFunction is callable as a function in Metrix)
+    if (triggerBuyAlert) this.buyAlert();
+    if (triggerSellAlert) this.sellAlert();
+    if (triggerExitAlert) this.exitAlert();
 
     // ══════════════════════════════════════
     // STEP 10: Update state for next bar
